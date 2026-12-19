@@ -35,7 +35,7 @@ def check_url(url, path="/"):
     fullurl = url + path
     try:
         conn = requests.get(fullurl, headers=useragentdesktop, timeout=timeoutconnection)
-        if conn.headers["content-length"] != "0":
+        if len(conn.content) > 0:
             return conn.status_code
         else:
             return 404
@@ -47,9 +47,22 @@ def check_url_head_content_length(url, path="/"):
     fullurl = url + path
     try:
         conn = requests.head(fullurl, headers=useragentdesktop, timeout=timeoutconnection)
-        return conn.headers["content-length"]
+        cl = conn.headers.get("content-length")
+        if cl is None:
+            g = requests.get(fullurl, headers=useragentdesktop, timeout=timeoutconnection)
+            cl = str(len(g.content)) if g.status_code == 200 else "0"
+        return cl
     except StandardError:
         return None
+
+
+def check_url_head(url, path="/"):
+    fullurl = url + path
+    try:
+        conn = requests.get(fullurl, headers=useragentdesktop, timeout=timeoutconnection)
+        return len(conn.content)
+    except StandardError:
+        return 0
 
 
 def check_readme(url, component):
@@ -128,23 +141,16 @@ def check_mainfest(url, component):
 
 
 def check_index(url, component):
-    if check_url_head_content_length(url, "/components/" + component + "/index.htm") == 200 and check_url_head(url,
-                                                                                                               "/components/" + component + "/index.htm") > 1000:
-        print "\t INDEX file descriptive found \t > " + url + "/components/" + component + "/index.htm"
-
-    if check_url_head_content_length(url, "/components/" + component + "/index.html") == 200 and check_url_head(url,
-                                                                                                                "/components/" + component + "/index.html") > 1000:
-        print "\t INDEX file descriptive found \t > " + url + "/components/" + component + "/index.html"
-
-    if check_url_head_content_length(url,
-                                     "/administrator/components/" + component + "/INDEX.htm") == 200 and check_url_head(
-        url, "/administrator/components/" + component + "/INDEX.htm") > 1000:
-        print "\t INDEX file descriptive found \t > " + url + "/administrator/components/" + component + "/INDEX.htm"
-
-    if check_url_head_content_length(url,
-                                     "/administrator/components/" + component + "/INDEX.html") == 200 and check_url_head(
-        url, "/administrator/components/" + component + "/INDEX.html") > 1000:
-        print "\t INDEX file descriptive found \t > " + url + "/administrator/components/" + component + "/INDEX.html"
+    for p in ["/components/" + component + "/index.htm",
+              "/components/" + component + "/index.html",
+              "/administrator/components/" + component + "/INDEX.htm",
+              "/administrator/components/" + component + "/INDEX.html"]:
+        try:
+            n = int(check_url_head_content_length(url, p) or 0)
+        except Exception:
+            n = 0
+        if check_url(url, p) == 200 and n > 1000:
+            print "\t INDEX file descriptive found \t > " + url + p
 
 
 def index_of(url, path="/"):
@@ -253,7 +259,7 @@ def main(argv):
             sys.exit(1)
 
         # Rimuovo un eventuale barra alla fine del url
-        if url[-1:] is "/":
+        if url[-1:] == "/":
             url = url[:-1]
     else:
         print("")
